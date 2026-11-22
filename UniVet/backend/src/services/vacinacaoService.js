@@ -1,7 +1,8 @@
 const supabase = require('./supabase')
 
-async function listar(estabelecimentoId) {
-  const { data, error } = await supabase
+
+async function listar(estabelecimentoId, cliente) {
+  const { data, error } = await cliente
     .from('vacinacoes')
     .select(`
       id,
@@ -30,8 +31,8 @@ async function listar(estabelecimentoId) {
   return data || []
 }
 
-async function buscarPorId(id, estabelecimentoId) {
-  const { data, error } = await supabase
+async function buscarPorId(id, estabelecimentoId, cliente) {
+  const { data, error } = await cliente
     .from('vacinacoes')
     .select(`
       id,
@@ -61,7 +62,7 @@ async function buscarPorId(id, estabelecimentoId) {
   return data
 }
 
-async function cadastrar(dados, estabelecimentoId) {
+async function cadastrar(dados, estabelecimentoId, cliente) {
   const {
     animal_id,
     nome_vacina,
@@ -95,7 +96,7 @@ async function cadastrar(dados, estabelecimentoId) {
     throw error
   }
 
-  const { data: animal, error: erroAnimal } = await supabase
+  const { data: animal, error: erroAnimal } = await cliente
     .from('animais')
     .select('id')
     .eq('id', animal_id)
@@ -124,7 +125,7 @@ async function cadastrar(dados, estabelecimentoId) {
     observacoes: observacoes?.trim() || null
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await cliente
     .from('vacinacoes')
     .insert(registro)
     .select()

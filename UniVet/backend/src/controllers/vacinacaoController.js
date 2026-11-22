@@ -1,3 +1,4 @@
+
 const vacinacaoService = require('../services/vacinacaoService')
 
 function responderErro(res, error, mensagem) {
@@ -13,7 +14,8 @@ function responderErro(res, error, mensagem) {
 async function listar(req, res) {
   try {
     const vacinacoes = await vacinacaoService.listar(
-      req.estabelecimentoId
+      req.estabelecimentoId,
+      req.supabase
     )
 
     return res.status(200).json(vacinacoes)
@@ -30,7 +32,8 @@ async function buscarPorId(req, res) {
   try {
     const vacinacao = await vacinacaoService.buscarPorId(
       req.params.id,
-      req.estabelecimentoId
+      req.estabelecimentoId,
+      req.supabase
     )
 
     if (!vacinacao) {
@@ -53,7 +56,8 @@ async function cadastrar(req, res) {
   try {
     const vacinacao = await vacinacaoService.cadastrar(
       req.body,
-      req.estabelecimentoId
+      req.estabelecimentoId,
+      req.supabase
     )
 
     return res.status(201).json(vacinacao)
