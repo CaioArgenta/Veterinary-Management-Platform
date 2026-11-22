@@ -1,0 +1,68 @@
+
+name: Backup UniVet
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 0"
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Instalar PostgreSQL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Gerar backup
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PGSSLMODE: require
+        run: |
+          pg_dump "$SUPABASE_DB_URL" \
+            --no-owner \
+            --no-acl \
+            --format=custom \
+            --file=univet-backup.dump
+
+      - name: Enviar backup para Google Drive
+        env:
+          BACKUP_WEBAPP_URL: ${{ secrets.BACKUP_WEBAPP_URL }}
+          BACKUP_TOKEN: ${{ secrets.BACKUP_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import base64
+          import datetime
+          import json
+
+          with open("univet-backup.dump", "rb") as arquivo:
+              conteudo = base64.b64encode(arquivo.read()).decode("utf-8")
+
+          nome = "univet-backup-" + datetime.datetime.now(
+              datetime.timezone.utc
+          ).strftime("%Y-%m-%d-%H%M") + ".dump"
+
+          dados = {
+              "nome": nome,
+              "arquivo": conteudo,
+              "token": __import__("os").environ["BACKUP_TOKEN"]
+          }
+
+          with open("payload.json", "w") as arquivo:
+              json.dump(dados, arquivo)
+          PY
+
+          resposta=$(curl -sSL \
+            --max-redirs 5 \
+            -H "Content-Type: application/json" \
+            --data-binary @payload.json \
+            "$BACKUP_WEBAPP_URL")
+
+          echo "$resposta" | python3 -c '
+          import json, sys
+          resultado = json.load(sys.stdin)
+          print(resultado)
+          sys.exit(0 if resultado.get("sucesso") else 1)
+          '
