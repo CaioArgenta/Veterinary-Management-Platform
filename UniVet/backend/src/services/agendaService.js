@@ -1,5 +1,3 @@
-const supabase = require('./supabase')
-
 const STATUS_VALIDOS = [
   'AGENDADO',
   'CONFIRMADO',
@@ -107,10 +105,10 @@ function prepararDados(dados, atualizacao = false) {
   return resultado
 }
 
-async function validarVeterinario(veterinarioId, estabelecimentoId) {
+async function validarVeterinario(veterinarioId, estabelecimentoId, cliente) {
   if (!veterinarioId) return null
 
-  const { data, error } = await supabase
+  const { data, error } = await cliente
     .from('perfis')
     .select('id')
     .eq('id', veterinarioId)
@@ -131,8 +129,8 @@ async function validarVeterinario(veterinarioId, estabelecimentoId) {
   return data.id
 }
 
-async function listar(estabelecimentoId, filtros = {}) {
-  let consulta = supabase
+async function listar(estabelecimentoId, filtros = {}, cliente) {
+  let consulta = cliente
     .from('agendamentos')
     .select(`
       id,
@@ -194,7 +192,7 @@ async function listar(estabelecimentoId, filtros = {}) {
   let veterinarios = []
 
   if (veterinarioIds.length > 0) {
-    const { data: perfis, error: perfisError } = await supabase
+    const { data: perfis, error: perfisError } = await cliente
       .from('perfis')
       .select('id, nome_completo')
       .eq('estabelecimento_id', estabelecimentoId)
@@ -237,8 +235,8 @@ async function listar(estabelecimentoId, filtros = {}) {
   })
 }
 
-async function buscarPorId(id, estabelecimentoId) {
-  const { data, error } = await supabase
+async function buscarPorId(id, estabelecimentoId, cliente) {
+  const { data, error } = await cliente
     .from('agendamentos')
     .select(`
       id,
@@ -288,7 +286,7 @@ async function buscarPorId(id, estabelecimentoId) {
   let veterinario = null
 
   if (data.veterinario_id) {
-    const { data: perfil, error: perfilError } = await supabase
+    const { data: perfil, error: perfilError } = await cliente
       .from('perfis')
       .select('id, nome_completo')
       .eq('id', data.veterinario_id)
@@ -312,12 +310,12 @@ async function buscarPorId(id, estabelecimentoId) {
   }
 }
 
-async function criar(dados, estabelecimentoId) {
+async function criar(dados, estabelecimentoId, cliente) {
   validarDados(dados)
 
   const novoAgendamento = prepararDados(dados)
 
-  const { data: animal, error: animalError } = await supabase
+  const { data: animal, error: animalError } = await cliente
     .from('animais')
     .select('id')
     .eq('id', novoAgendamento.animal_id)
@@ -333,12 +331,13 @@ async function criar(dados, estabelecimentoId) {
 
   novoAgendamento.veterinario_id = await validarVeterinario(
     novoAgendamento.veterinario_id,
-    estabelecimentoId
+    estabelecimentoId,
+    cliente
   )
 
   novoAgendamento.estabelecimento_id = estabelecimentoId
 
-  const { data, error } = await supabase
+  const { data, error } = await cliente
     .from('agendamentos')
     .insert(novoAgendamento)
     .select()
@@ -349,7 +348,7 @@ async function criar(dados, estabelecimentoId) {
   return data
 }
 
-async function atualizar(id, dados, estabelecimentoId) {
+async function atualizar(id, dados, estabelecimentoId, cliente) {
   validarDados(dados, true)
 
   const atualizacao = prepararDados(dados, true)
@@ -359,7 +358,7 @@ async function atualizar(id, dados, estabelecimentoId) {
   }
 
   if (atualizacao.animal_id) {
-    const { data: animal, error: animalError } = await supabase
+    const { data: animal, error: animalError } = await cliente
       .from('animais')
       .select('id')
       .eq('id', atualizacao.animal_id)
@@ -377,11 +376,12 @@ async function atualizar(id, dados, estabelecimentoId) {
   if (atualizacao.veterinario_id !== undefined) {
     atualizacao.veterinario_id = await validarVeterinario(
       atualizacao.veterinario_id,
-      estabelecimentoId
+      estabelecimentoId,
+      cliente
     )
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await cliente
     .from('agendamentos')
     .update(atualizacao)
     .eq('id', id)

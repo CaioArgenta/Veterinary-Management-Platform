@@ -1,3 +1,4 @@
+
 const agendaService = require('../services/agendaService')
 
 function registrarErro(contexto, error) {
@@ -25,7 +26,8 @@ async function listar(req, res) {
         data_inicio: req.query.data_inicio,
         data_fim: req.query.data_fim,
         status: req.query.status
-      }
+      },
+      req.supabase
     )
 
     return res.status(200).json(consultas)
@@ -44,7 +46,8 @@ async function buscarPorId(req, res) {
   try {
     const consulta = await agendaService.buscarPorId(
       req.params.id,
-      req.estabelecimentoId
+      req.estabelecimentoId,
+      req.supabase
     )
 
     if (!consulta) {
@@ -69,7 +72,8 @@ async function criar(req, res) {
   try {
     const consulta = await agendaService.criar(
       req.body,
-      req.estabelecimentoId
+      req.estabelecimentoId,
+      req.supabase
     )
 
     return res.status(201).json(consulta)
@@ -89,7 +93,8 @@ async function atualizar(req, res) {
     const consulta = await agendaService.atualizar(
       req.params.id,
       req.body,
-      req.estabelecimentoId
+      req.estabelecimentoId,
+      req.supabase
     )
 
     if (!consulta) {
