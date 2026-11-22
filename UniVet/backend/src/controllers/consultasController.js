@@ -1,9 +1,11 @@
+
 const consultasService = require('../services/consultasService')
 
 async function listar(req, res) {
   try {
     const consultas = await consultasService.listarConsultas(
-      req.estabelecimentoId
+      req.estabelecimentoId,
+      req.supabase
     )
 
     return res.json(consultas)
@@ -19,7 +21,8 @@ async function listar(req, res) {
 async function listarVeterinarios(req, res) {
   try {
     const veterinarios = await consultasService.listarVeterinarios(
-      req.estabelecimentoId
+      req.estabelecimentoId,
+      req.supabase
     )
 
     return res.json(veterinarios)
@@ -27,7 +30,9 @@ async function listarVeterinarios(req, res) {
     console.error('Erro ao listar veterinários:', error)
 
     return res.status(error.status || 500).json({
-      mensagem: error.status ? error.message : 'Erro ao carregar veterinários.'
+      mensagem: error.status
+        ? error.message
+        : 'Erro ao carregar veterinários.'
     })
   }
 }
@@ -36,7 +41,8 @@ async function buscar(req, res) {
   try {
     const consulta = await consultasService.buscarConsulta(
       req.params.id,
-      req.estabelecimentoId
+      req.estabelecimentoId,
+      req.supabase
     )
 
     if (!consulta) {
@@ -65,7 +71,8 @@ async function criar(req, res) {
 
     const consulta = await consultasService.criarConsulta(
       req.body,
-      req.estabelecimentoId
+      req.estabelecimentoId,
+      req.supabase
     )
 
     return res.status(201).json(consulta)
@@ -83,7 +90,8 @@ async function atualizar(req, res) {
     const consulta = await consultasService.atualizarConsulta(
       req.params.id,
       req.body,
-      req.estabelecimentoId
+      req.estabelecimentoId,
+      req.supabase
     )
 
     if (!consulta) {
