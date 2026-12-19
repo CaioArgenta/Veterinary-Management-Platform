@@ -1,4 +1,7 @@
+const { randomBytes } = require('node:crypto')
 const supabase = require('./supabase')
+
+const REDIRECT_CONVITE = 'https://univet-clinica.vercel.app/redefinir-senha'
 
 const MODULOS = [
   'dashboard',
@@ -20,9 +23,16 @@ function limparTelefone(valor) {
   return valor ? String(valor).replace(/\D/g, '') : ''
 }
 
-function validarDados(dados, criar = false) {
-  const nome = dados.nome_completo?.trim()
-  const email = dados.email?.trim().toLowerCase()
+function validarDados(dados) {
+  if (!dados || typeof dados !== 'object' || Array.isArray(dados)) {
+    throw erro('Dados do funcionário inválidos.')
+  }
+
+  if (dados.senha !== undefined) {
+    throw erro('O funcionário deve definir a própria senha por convite ou recuperação.')
+  }
+  const nome = typeof dados.nome_completo === 'string' ? dados.nome_completo.trim() : ''
+  const email = typeof dados.email === 'string' ? dados.email.trim().toLowerCase() : ''
   const telefone = limparTelefone(dados.telefone)
 
   if (!nome || nome.length < 3) {
@@ -35,10 +45,6 @@ function validarDados(dados, criar = false) {
 
   if (telefone && telefone.length < 10) {
     throw erro('Telefone inválido.')
-  }
-
-  if (criar && (!dados.senha || dados.senha.length < 8)) {
-    throw erro('A senha inicial deve ter pelo menos 8 caracteres.')
   }
 
   if (
@@ -64,8 +70,8 @@ function validarPermissoes(permissoes = []) {
   const modulosRecebidos = new Set()
 
   return permissoes.map((permissao) => {
-    if (!MODULOS.includes(permissao.modulo)) {
-      throw erro(`Módulo inválido: ${permissao.modulo}`)
+    if (!permissao || !MODULOS.includes(permissao.modulo)) {
+      throw erro('Módulo de permissão inválido.')
     }
 
     if (modulosRecebidos.has(permissao.modulo)) {
@@ -77,9 +83,11 @@ function validarPermissoes(permissoes = []) {
     modulosRecebidos.add(permissao.modulo)
 
     const podeVisualizar = permissao.pode_visualizar === true
-    const podeCadastrar = permissao.pode_cadastrar === true
-    const podeEditar = permissao.pode_editar === true
-    const podeExcluir = permissao.pode_excluir === true
+    // O gerenciamento das contas e das permissões é exclusivo do administrador.
+    const podeGerenciar = permissao.modulo !== 'funcionarios'
+    const podeCadastrar = podeGerenciar && permissao.pode_cadastrar === true
+    const podeEditar = podeGerenciar && permissao.pode_editar === true
+    const podeExcluir = podeGerenciar && permissao.pode_excluir === true
 
     if (
       (podeCadastrar || podeEditar || podeExcluir) &&
@@ -168,8 +176,57 @@ async function listarFuncionarios(estabelecimentoId) {
   return data || []
 }
 
+async function enviarConvite(email, usuarioId) {
+  const { data, error } = await supabase.auth.admin.inviteUserByEmail(
+    email,
+    { redirectTo: REDIRECT_CONVITE }
+  )
+
+  if (error) {
+    if (error.status === 429) {
+      throw erro('Limite de envio de e-mails atingido. Tente novamente mais tarde.', 429)
+    }
+
+    throw erro(
+      'Não foi possível enviar o convite. Confira a configuração de e-mail e o SMTP do Supabase.',
+      502
+    )
+  }
+
+  if (data?.user?.id !== usuarioId) {
+    throw erro('Não foi possível confirmar a identidade do convite.', 502)
+  }
+}
+
+// Só é chamada com o ID retornado por createUser, nunca com uma conta
+// encontrada por e-mail. As FKs existentes removem perfil e permissões
+// em cascata quando a conta de Auth é excluída.
+async function compensarCadastro(usuarioId, estabelecimentoId) {
+  try {
+    const { error } = await supabase
+      .from('perfis')
+      .update({ ativo: false })
+      .eq('id', usuarioId)
+      .eq('estabelecimento_id', estabelecimentoId)
+    if (error) console.error('Falha ao desativar perfil durante compensação:', usuarioId, error.code)
+  } catch {
+    console.error('Falha de comunicação ao desativar perfil:', usuarioId)
+  }
+
+  try {
+    const { error } = await supabase.auth.admin.deleteUser(usuarioId)
+    if (!error) return true
+    console.error('Falha na compensação da conta de Auth:', usuarioId, error.code)
+  } catch {
+    console.error('Falha de comunicação na compensação da conta de Auth:', usuarioId)
+  }
+
+  // Não apagar outra conta nem afirmar que a compensação foi concluída.
+  return false
+}
+
 async function criarFuncionario(dados, estabelecimentoId) {
-  const funcionario = validarDados(dados, true)
+  const funcionario = validarDados(dados)
   const permissoes = validarPermissoes(dados.permissoes || [])
 
   const { data: existente, error: erroBusca } = await supabase
@@ -179,77 +236,105 @@ async function criarFuncionario(dados, estabelecimentoId) {
     .maybeSingle()
 
   if (erroBusca) throw erroBusca
+  if (existente) throw erro('Já existe um perfil com este e-mail.', 409)
 
-  if (existente) {
-    throw erro('Já existe um perfil com este e-mail.', 409)
-  }
-
+  // Criar exclusivamente uma conta nova. A senha aleatória não é
+  // informada ao administrador nem gravada no perfil.
   const { data: conta, error: erroConta } =
     await supabase.auth.admin.createUser({
       email: funcionario.email,
-      password: dados.senha,
-      email_confirm: true,
-      user_metadata: {
-        nome_completo: funcionario.nome_completo
-      }
+      password: randomBytes(32).toString('base64url') + 'aA1!',
+      email_confirm: false,
+      user_metadata: { nome_completo: funcionario.nome_completo },
+      app_metadata: { univet_convite_funcionario: true }
     })
 
   if (erroConta) {
-    throw erro(
-      erroConta.message || 'Não foi possível criar a conta.',
-      400
-    )
+    if (['email_exists', 'user_already_exists'].includes(erroConta.code) ||
+        erroConta.status === 409) {
+      throw erro('Este e-mail já está registrado na autenticação.', 409)
+    }
+    throw erro(erroConta.message || 'Não foi possível criar a conta.', 400)
   }
 
+  const usuarioId = conta?.user?.id
+  if (!usuarioId) throw erro('Não foi possível identificar a nova conta.', 502)
+
   try {
-    const { data: perfil, error: erroPerfil } = await supabase
+    // O perfil fica inativo enquanto as permissões são configuradas.
+    const { error: erroPerfil } = await supabase
       .from('perfis')
       .insert({
-        id: conta.user.id,
+        id: usuarioId,
         estabelecimento_id: estabelecimentoId,
         nome_completo: funcionario.nome_completo,
         email: funcionario.email,
         telefone: funcionario.telefone,
         tipo: funcionario.tipo,
-        ativo: true
+        ativo: false
       })
-      .select()
-      .single()
 
     if (erroPerfil) throw erroPerfil
 
-    await salvarPermissoes(
-      perfil.id,
-      estabelecimentoId,
-      permissoes
-    )
+    await salvarPermissoes(usuarioId, estabelecimentoId, permissoes)
+
+    // O envio utiliza a conta recém-criada e ainda não confirmada.
+    // O funcionário só recebe o link depois da configuração de permissões.
+    await enviarConvite(funcionario.email, usuarioId)
+
+    const { data: perfil, error: erroAtivacao } = await supabase
+      .from('perfis')
+      .update({ ativo: true })
+      .eq('id', usuarioId)
+      .eq('estabelecimento_id', estabelecimentoId)
+      .select()
+      .single()
+
+    if (erroAtivacao) throw erroAtivacao
+    if (!perfil) throw erro('Não foi possível ativar o perfil.', 500)
 
     return perfil
   } catch (error) {
-    await supabase
-      .from('permissoes_funcionarios')
-      .delete()
-      .eq('perfil_id', conta.user.id)
-      .eq('estabelecimento_id', estabelecimentoId)
-
-    await supabase
-      .from('perfis')
-      .delete()
-      .eq('id', conta.user.id)
-      .eq('estabelecimento_id', estabelecimentoId)
-
-    const { error: erroExclusao } =
-      await supabase.auth.admin.deleteUser(conta.user.id)
-
-    if (erroExclusao) {
-      console.error(
-        'Não foi possível remover a conta criada:',
-        erroExclusao
+    if (!await compensarCadastro(usuarioId, estabelecimentoId)) {
+      throw erro(
+        'O cadastro falhou e a remoção automática não foi confirmada. Verifique a conta no Supabase antes de tentar novamente.',
+        503
       )
     }
-
     throw error
   }
+}
+
+async function reenviarConvite(id, estabelecimentoId) {
+  const { data: perfil, error: erroPerfil } = await supabase
+    .from('perfis')
+    .select('id, email, tipo, ativo')
+    .eq('id', id)
+    .eq('estabelecimento_id', estabelecimentoId)
+    .maybeSingle()
+
+  if (erroPerfil) throw erroPerfil
+  if (!perfil) return null
+  if (!perfil.ativo || perfil.tipo === 'ADMINISTRADOR') {
+    throw erro('Não é possível reenviar o convite para este perfil.', 403)
+  }
+
+  const { data, error } = await supabase.auth.admin.getUserById(id)
+  if (error) throw erro('Não foi possível localizar a conta na autenticação.', 502)
+
+  const usuario = data?.user
+  if (!usuario || usuario.id !== id ||
+      usuario.email?.toLowerCase() !== perfil.email?.toLowerCase() ||
+      usuario.app_metadata?.univet_convite_funcionario !== true) {
+    throw erro('Esta conta não corresponde a um convite do UniVet.', 409)
+  }
+
+  if (usuario.email_confirmed_at) {
+    throw erro('O e-mail já foi confirmado. Oriente o funcionário a usar a recuperação de senha.', 409)
+  }
+
+  await enviarConvite(perfil.email, perfil.id)
+  return { mensagem: 'Convite enviado novamente.' }
 }
 
 async function atualizarFuncionario(
@@ -276,9 +361,9 @@ async function atualizarFuncionario(
 
   const funcionario = validarDados(dados)
 
-  if (dados.senha && dados.senha.length < 8) {
-    throw erro('A senha deve ter pelo menos 8 caracteres.')
-  }
+  const permissoes = dados.permissoes === undefined
+    ? undefined
+    : validarPermissoes(dados.permissoes)
 
   const { data: duplicado, error: erroDuplicado } = await supabase
     .from('perfis')
@@ -298,10 +383,6 @@ async function atualizarFuncionario(
     user_metadata: {
       nome_completo: funcionario.nome_completo
     }
-  }
-
-  if (dados.senha) {
-    atualizacaoAuth.password = dados.senha
   }
 
   const { error: erroAuth } =
@@ -329,12 +410,8 @@ async function atualizarFuncionario(
 
   if (error) throw error
 
-  if (dados.permissoes !== undefined) {
-    await salvarPermissoes(
-      id,
-      estabelecimentoId,
-      dados.permissoes
-    )
+  if (permissoes !== undefined) {
+    await salvarPermissoes(id, estabelecimentoId, permissoes)
   }
 
   return data
@@ -388,6 +465,7 @@ module.exports = {
   MODULOS,
   listarFuncionarios,
   criarFuncionario,
+  reenviarConvite,
   atualizarFuncionario,
   alterarStatusFuncionario
 }

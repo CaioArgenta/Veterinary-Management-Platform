@@ -38,7 +38,7 @@ export async function entrar(email, senha) {
 async function configurarPerfil(user) {
   const { data: perfil, error } = await supabase
     .from('perfis')
-    .select('id')
+    .select('id, ativo')
     .eq('id', user.id)
     .maybeSingle()
 
@@ -47,6 +47,7 @@ async function configurarPerfil(user) {
   }
 
   if (perfil) {
+    if (!perfil.ativo) throw new Error('Seu acesso está inativo. Contate o administrador.')
     return
   }
 

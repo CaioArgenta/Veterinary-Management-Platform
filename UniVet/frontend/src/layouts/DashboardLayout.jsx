@@ -347,7 +347,7 @@ function DashboardLayout() {
 
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <main className="flex-1 overflow-y-auto">
-          <Outlet />
+          <Outlet context={{ perfil }} />
         </main>
       </div>
     </div>

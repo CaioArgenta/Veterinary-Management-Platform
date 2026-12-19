@@ -82,16 +82,6 @@ async function auth(req, res, next) {
         }
       )
 
-      const { data: identidade, error: erroIdentidade } =
-        await supabaseUsuario.rpc('testar_identidade_auditoria')
-
-      console.log('Identidade reconhecida pelo banco:', identidade)
-      console.log(
-        'Erro no teste de identidade:',
-        erroIdentidade?.message || null
-      )
-
-
     req.user = data.user
     req.perfil = perfil
     req.estabelecimentoId = perfil.estabelecimento_id

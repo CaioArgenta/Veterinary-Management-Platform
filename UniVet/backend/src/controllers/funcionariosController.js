@@ -35,6 +35,7 @@ function listar(req, res) {
 }
 
 function criar(req, res) {
+  res.set('Cache-Control', 'no-store')
   return executar(
     res,
     () => funcionariosService.criarFuncionario(
@@ -44,6 +45,21 @@ function criar(req, res) {
     'Erro ao cadastrar funcionário.',
     201
   )
+}
+
+async function reenviarConvite(req, res) {
+  res.set('Cache-Control', 'no-store')
+  try {
+    const resultado = await funcionariosService.reenviarConvite(
+      req.params.id, req.estabelecimentoId
+    )
+    if (!resultado) {
+      return res.status(404).json({ mensagem: 'Funcionário não encontrado.' })
+    }
+    return res.status(200).json(resultado)
+  } catch (error) {
+    return responderErro(res, error, 'Erro ao reenviar convite.')
+  }
 }
 
 async function atualizar(req, res) {
@@ -99,6 +115,7 @@ async function alterarStatus(req, res) {
 module.exports = {
   listar,
   criar,
+  reenviarConvite,
   atualizar,
   alterarStatus
 }

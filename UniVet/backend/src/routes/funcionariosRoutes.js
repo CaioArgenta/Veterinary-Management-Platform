@@ -2,6 +2,7 @@ const express = require('express')
 
 const auth = require('../middlewares/auth')
 const verificarPermissao = require('../middlewares/permissao')
+const apenasAdministrador = require('../middlewares/apenasAdministrador')
 const funcionariosController = require('../controllers/funcionariosController')
 
 const router = express.Router()
@@ -16,19 +17,25 @@ router.get(
 
 router.post(
   '/',
-  verificarPermissao('funcionarios', 'cadastrar'),
+  apenasAdministrador,
   funcionariosController.criar
+)
+
+router.post(
+  '/:id/convite',
+  apenasAdministrador,
+  funcionariosController.reenviarConvite
 )
 
 router.put(
   '/:id',
-  verificarPermissao('funcionarios', 'editar'),
+  apenasAdministrador,
   funcionariosController.atualizar
 )
 
 router.patch(
   '/:id/status',
-  verificarPermissao('funcionarios', 'editar'),
+  apenasAdministrador,
   funcionariosController.alterarStatus
 )
 

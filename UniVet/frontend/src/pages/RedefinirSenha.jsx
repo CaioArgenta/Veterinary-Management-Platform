@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { supabase } from '../services/supabase'
+import { supabase, fluxoInicialSenha } from '../services/supabase'
 import logo from '../assets/gps.png'
 
 export default function RedefinirSenha() {
@@ -10,7 +10,8 @@ export default function RedefinirSenha() {
   const [mostrarSenha, setMostrarSenha] = useState(false)
   const [carregando, setCarregando] = useState(false)
   const [verificando, setVerificando] = useState(true)
-  const [autorizado, setAutorizado] = useState(false)
+  const [usuarioAutorizado, setUsuarioAutorizado] = useState(null)
+  const convite = fluxoInicialSenha.tipo === 'invite'
   const [erro, setErro] = useState('')
   const [sucesso, setSucesso] = useState(false)
 
@@ -20,53 +21,37 @@ export default function RedefinirSenha() {
     let ativo = true
 
     async function verificarSessao() {
-      const parametros = new URLSearchParams(window.location.search)
-
-      if (parametros.get('tipo') !== 'recuperacao') {
-        if (ativo) {
-          setErro('Link de recuperação inválido.')
-          setVerificando(false)
+      try {
+        const { tipo, token } = fluxoInicialSenha
+        if (!token || !['invite', 'recovery'].includes(tipo)) {
+          throw new Error('Link inválido ou expirado. Solicite um novo convite ou recuperação de senha.')
         }
-        return
+
+        // O SDK processa o link para criar a sessão. O token deve
+        // corresponder exatamente ao link recebido.
+        const { data, error } = await supabase.auth.getSession()
+        if (error || data.session?.access_token !== token || !data.session?.user?.id) {
+          throw new Error('Não foi possível confirmar a sessão do link. Solicite um novo link.')
+        }
+
+        if (ativo) setUsuarioAutorizado(data.session.user.id)
+      } catch (error) {
+        if (ativo) setErro(error.message)
+      } finally {
+        if (ativo) setVerificando(false)
       }
-
-      const { data, error } = await supabase.auth.getSession()
-
-      if (!ativo) return
-
-      if (error || !data.session) {
-        setErro('Link inválido ou expirado. Solicite uma nova recuperação de senha.')
-      } else {
-        setAutorizado(true)
-      }
-
-      setVerificando(false)
     }
 
     verificarSessao()
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((evento, session) => {
-      if (evento === 'PASSWORD_RECOVERY' && session && ativo) {
-        setAutorizado(true)
-        setVerificando(false)
-        setErro('')
-      }
-    })
-
-    return () => {
-      ativo = false
-      subscription.unsubscribe()
-    }
+    return () => { ativo = false }
   }, [])
 
   async function handleSubmit(event) {
     event.preventDefault()
     setErro('')
 
-    if (senha.length < 6) {
-      setErro('A senha deve ter pelo menos 6 caracteres.')
+    if (senha.length < 8) {
+      setErro('A senha deve ter pelo menos 8 caracteres.')
       return
     }
 
@@ -78,6 +63,11 @@ export default function RedefinirSenha() {
     setCarregando(true)
 
     try {
+      const { data: sessao, error: erroSessao } = await supabase.auth.getSession()
+      if (erroSessao || sessao.session?.user?.id !== usuarioAutorizado) {
+        throw new Error('A sessão do convite ou recuperação mudou. Abra um novo link.')
+      }
+
       const { error } = await supabase.auth.updateUser({
         password: senha,
       })
@@ -122,7 +112,7 @@ export default function RedefinirSenha() {
             className="text-3xl font-normal text-[#0C1A1A] mb-3"
             style={{ fontFamily: 'DM Serif Display, serif' }}
           >
-            {sucesso ? 'Senha atualizada!' : 'Redefinir senha'}
+            {sucesso ? 'Senha atualizada!' : convite ? 'Definir sua senha' : 'Redefinir senha'}
           </h1>
 
           <p className="text-sm text-[#6B7280]">
@@ -135,7 +125,7 @@ export default function RedefinirSenha() {
         <div className="bg-white border border-gray-200 rounded-2xl p-6 sm:p-8 shadow-sm">
           {verificando ? (
             <p className="text-center text-sm text-gray-600">
-              Verificando link de recuperação...
+              Verificando link...
             </p>
           ) : sucesso ? (
             <button
@@ -145,7 +135,7 @@ export default function RedefinirSenha() {
             >
               Ir para o login
             </button>
-          ) : !autorizado ? (
+          ) : !usuarioAutorizado ? (
             <div className="space-y-4">
               <div
                 role="alert"
@@ -185,9 +175,9 @@ export default function RedefinirSenha() {
                   type={mostrarSenha ? 'text' : 'password'}
                   value={senha}
                   onChange={(e) => setSenha(e.target.value)}
-                  placeholder="Mínimo de 6 caracteres"
+                  placeholder="Mínimo de 8 caracteres"
                   autoComplete="new-password"
-                  minLength={6}
+                  minLength={8}
                   required
                   disabled={carregando}
                   className="w-full border border-[#D8D5CE] rounded-xl px-4 py-3.5 text-sm outline-none focus:border-[#0C4A45] focus:ring-2 focus:ring-[#0C4A45]/20"

@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from 'react'
+import { useOutletContext } from 'react-router-dom'
 import { supabase } from '../services/supabase'
 
 const API_URL = import.meta.env.VITE_API_URL || ''
@@ -118,13 +119,13 @@ function ModalFuncionario({
   fechar,
   salvar,
   salvando,
+  erro,
 }) {
   const [form, setForm] = useState({
     nome_completo: funcionario?.nome_completo || '',
     email: funcionario?.email || '',
     telefone: funcionario?.telefone || '',
     tipo: funcionario?.tipo || 'FUNCIONARIO',
-    senha: '',
     permissoes: funcionario?.permissoes_funcionarios?.length
       ? MODULOS.map((modulo) => {
           const atual = funcionario.permissoes_funcionarios.find(
@@ -134,9 +135,9 @@ function ModalFuncionario({
           return {
             modulo: modulo.id,
             pode_visualizar: atual?.pode_visualizar || false,
-            pode_cadastrar: atual?.pode_cadastrar || false,
-            pode_editar: atual?.pode_editar || false,
-            pode_excluir: atual?.pode_excluir || false,
+            pode_cadastrar: modulo.id !== 'funcionarios' && Boolean(atual?.pode_cadastrar),
+            pode_editar: modulo.id !== 'funcionarios' && Boolean(atual?.pode_editar),
+            pode_excluir: modulo.id !== 'funcionarios' && Boolean(atual?.pode_excluir),
           }
         })
       : PERMISSOES_VAZIAS,
@@ -170,16 +171,10 @@ function ModalFuncionario({
   async function enviar(event) {
     event.preventDefault()
 
-    if (!funcionario && form.senha.length < 8) {
-      alert('A senha inicial deve ter pelo menos 8 caracteres.')
-      return
-    }
-
     await salvar({
       ...form,
       email: form.email.trim().toLowerCase(),
       telefone: form.telefone.trim(),
-      senha: form.senha || undefined,
     })
   }
 
@@ -206,6 +201,9 @@ function ModalFuncionario({
         </div>
 
         <form onSubmit={enviar} className="space-y-6">
+          {erro && (
+            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{erro}</p>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo
               label="Nome completo"
@@ -243,16 +241,11 @@ function ModalFuncionario({
               </select>
             </label>
 
-            <div className="sm:col-span-2">
-              <Campo
-                label={funcionario ? 'Nova senha (opcional)' : 'Senha inicial'}
-                type="password"
-                value={form.senha}
-                onChange={(valor) => atualizarCampo('senha', valor)}
-                required={!funcionario}
-                placeholder="Mínimo de 8 caracteres"
-              />
-            </div>
+            {!funcionario && (
+              <div className="sm:col-span-2 rounded-xl border border-[#D8D5CE] bg-white p-4 text-sm text-gray-600">
+                O funcionário receberá um convite por e-mail para definir sua própria senha.
+              </div>
+            )}
           </div>
 
           <div>
@@ -260,7 +253,7 @@ function ModalFuncionario({
               Permissões por módulo
             </h3>
             <p className="mb-4 text-sm text-gray-600">
-              Selecione as ações permitidas para este funcionário.
+              Selecione as ações permitidas para este funcionário. O gerenciamento de contas é exclusivo do administrador.
             </p>
 
             <div className="overflow-x-auto rounded-xl border border-[#EAE8E3] bg-white">
@@ -298,6 +291,7 @@ function ModalFuncionario({
                             <input
                               type="checkbox"
                               checked={permissao?.[acao] || false}
+                              disabled={modulo.id === 'funcionarios' && acao !== 'pode_visualizar'}
                               onChange={(event) =>
                                 atualizarPermissao(
                                   modulo.id,
@@ -323,7 +317,7 @@ function ModalFuncionario({
               Cancelar
             </Botao>
             <Botao tipo="submit" disabled={salvando}>
-              {salvando ? 'Salvando...' : 'Salvar funcionário'}
+              {salvando ? 'Salvando...' : funcionario ? 'Salvar funcionário' : 'Enviar convite'}
             </Botao>
           </div>
         </form>
@@ -815,6 +809,9 @@ function ModalRastreabilidade({ fechar }) {
 
 
 export default function Funcionarios() {
+  const { perfil } = useOutletContext() || {}
+  const administrador = perfil?.tipo === 'ADMINISTRADOR'
+  const [reenviando, setReenviando] = useState(null)
   const [funcionarios, setFuncionarios] = useState([])
   const [carregando, setCarregando] = useState(true)
   const [salvando, setSalvando] = useState(false)
@@ -852,8 +849,6 @@ export default function Funcionarios() {
       const editando = Boolean(selecionado)
       const dados = { ...form }
 
-      if (!dados.senha) delete dados.senha
-
       await requisicaoAPI(
         editando
           ? `/api/funcionarios/${selecionado.id}`
@@ -869,7 +864,7 @@ export default function Funcionarios() {
       setSucesso(
         editando
           ? 'Funcionário atualizado com sucesso.'
-          : 'Funcionário cadastrado com sucesso.'
+          : 'Funcionário cadastrado e convite enviado por e-mail.'
       )
 
       await carregarFuncionarios()
@@ -909,6 +904,24 @@ export default function Funcionarios() {
     }
   }
 
+  async function reenviarConvite(funcionario) {
+    if (!window.confirm(`Reenviar convite para ${funcionario.email}?`)) return
+
+    setReenviando(funcionario.id)
+    setErro('')
+    setSucesso('')
+    try {
+      await requisicaoAPI(`/api/funcionarios/${funcionario.id}/convite`, {
+        method: 'POST',
+      })
+      setSucesso('Convite enviado novamente por e-mail.')
+    } catch (error) {
+      setErro(error.message || 'Não foi possível reenviar o convite.')
+    } finally {
+      setReenviando(null)
+    }
+  }
+
   const filtrados = funcionarios.filter((funcionario) => {
     const termo = busca.toLowerCase()
 
@@ -931,6 +944,7 @@ export default function Funcionarios() {
           </p>
         </div>
 
+        {administrador && (
         <div className="flex flex-wrap gap-2">
           <Botao
             secundario
@@ -963,6 +977,7 @@ export default function Funcionarios() {
             + Novo funcionário
           </Botao>
         </div>
+        )}
       </div>
 
       {erro && (
@@ -1056,7 +1071,7 @@ export default function Funcionarios() {
                         } módulos`}
                   </td>
                   <td className="p-4">
-                    {funcionario.tipo === 'ADMINISTRADOR' ? (
+                    {!administrador || funcionario.tipo === 'ADMINISTRADOR' ? (
                       <span className="block text-right text-xs text-gray-400">
                         —
                       </span>
@@ -1080,6 +1095,16 @@ export default function Funcionarios() {
                         >
                           {funcionario.ativo ? 'Desativar' : 'Ativar'}
                         </button>
+                        {funcionario.ativo && (
+                          <button
+                            type="button"
+                            disabled={reenviando !== null}
+                            onClick={() => reenviarConvite(funcionario)}
+                            className="rounded-lg border border-[#EAE8E3] px-3 py-2 font-medium text-[#0C4A45] hover:bg-[#F7F5F0] disabled:opacity-50"
+                          >
+                            {reenviando === funcionario.id ? 'Enviando...' : 'Reenviar convite'}
+                          </button>
+                        )}
                       </div>
                     )}
                   </td>
@@ -1090,7 +1115,7 @@ export default function Funcionarios() {
         </table>
       </div>
 
-      {modalAberto && (
+      {administrador && modalAberto && (
         <ModalFuncionario
           funcionario={selecionado}
           fechar={() => {
@@ -1101,10 +1126,11 @@ export default function Funcionarios() {
           }}
           salvar={salvarFuncionario}
           salvando={salvando}
+          erro={erro}
         />
       )}
 
-      {rastreabilidadeAberta && (
+      {administrador && rastreabilidadeAberta && (
         <ModalRastreabilidade
           fechar={() => setRastreabilidadeAberta(false)}
         />
