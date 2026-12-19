@@ -1,7 +1,7 @@
 const { randomBytes } = require('node:crypto')
 const supabase = require('./supabase')
 
-const REDIRECT_CONVITE = 'https://univet-clinica.vercel.app/redefinir-senha'
+const REDIRECT_CONVITE = new URL('/redefinir-senha', process.env.UNIVET_WEB_URL || 'https://univet-clinica.vercel.app').href
 
 const MODULOS = [
   'dashboard',

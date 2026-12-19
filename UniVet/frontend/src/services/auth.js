@@ -100,7 +100,7 @@ export async function recuperarSenha(email) {
   const { error } = await supabase.auth.resetPasswordForEmail(
     email.trim(),
     {
-      redirectTo: 'https://univet-clinica.vercel.app/redefinir-senha',
+      redirectTo: new URL('/redefinir-senha', window.location.origin).href,
     }
   )
 

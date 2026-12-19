@@ -1,127 +1,144 @@
-# 🐾 UniVet
+# UniVet — plataforma de gestão veterinária
 
-**Plataforma web para gestão de estabelecimentos veterinários**
+Trabalho de Conclusão de Curso de Engenharia de Software do Centro Universitário de Ourinhos (UNIFIO).
 
-O **UniVet** é uma plataforma de gestão veterinária desenvolvida como Trabalho de Conclusão de Curso (TCC) do curso de Engenharia de Software do Centro Universitário de Ourinhos (UNIFIO).
+- Aplicação publicada: <https://univet-clinica.vercel.app>
+- Repositório: <https://github.com/CaioArgenta/Veterinary-Management-Platform>
 
-O projeto tem como objetivo centralizar informações e apoiar a organização da rotina de clínicas, consultórios e outros estabelecimentos veterinários. Sua proposta é manter o **animal no centro da gestão**, reunindo em um só ambiente os dados do paciente, de seu tutor e de seu acompanhamento clínico.
+O UniVet organiza a rotina do estabelecimento veterinário em torno do paciente animal, conectando tutores, cadastros de animais, agenda, prontuários, vacinação e gerenciamento de funcionários.
 
-🔗 **Aplicação:** https://univet-clinica.vercel.app  
-💻 **Repositório:** https://github.com/CaioArgenta/Veterinary-Management-Platform
+## Arquitetura e tecnologias
 
----
+- **Frontend:** React, Vite e Tailwind CSS; publicação na Vercel.
+- **Backend:** Node.js e Express, com API REST; publicação no Render.
+- **Dados, identidade e armazenamento:** Supabase (PostgreSQL, Auth e Storage).
+- **Versionamento:** Git e GitHub.
 
-## 📌 Funcionalidades do MVP
+O backend valida o token de acesso, o perfil ativo e o vínculo ao estabelecimento. Os dados operacionais são isolados por estabelecimento mediante Row Level Security (RLS); restrições compostas garantem a integridade dos vínculos entre tabelas. A agenda impede a sobreposição de horários ativos de um mesmo profissional mediante uma restrição de exclusão GiST. As permissões por módulo e ação são verificadas na API, e as operações de escrita nas tabelas operacionais também possuem políticas restritivas no banco. A leitura direta em algumas tabelas via Supabase é limitada à clínica, mas não por módulo em todas as consultas.
 
-O MVP do UniVet contempla os seguintes módulos:
+A auditoria registra inclusão, alteração e exclusão nas tabelas cobertas por triggers, com data, registro, estabelecimento e, quando a operação possui sessão autenticada, usuário responsável. Registros históricos sem autoria não foram preenchidos retroativamente.
 
-| Módulo | Descrição |
-|---|---|
-| **Landing page** | Apresentação da plataforma e de sua proposta. |
-| **Login** | Acesso dos usuários ao ambiente do estabelecimento. |
-| **Cadastro** | Cadastro inicial do estabelecimento e criação do primeiro acesso administrativo. |
-| **Dashboard** | Visão geral com indicadores e informações da rotina. |
-| **Tutores** | Cadastro e consulta das pessoas responsáveis pelos animais. |
-| **Animais** | Cadastro e gerenciamento dos pacientes e de seus dados. |
-| **Agenda** | Organização dos atendimentos e compromissos. |
-| **Prontuário** | Registro e consulta do histórico clínico dos animais. |
-| **Vacinação** | Registro e acompanhamento das informações de vacinação. |
-| **Funcionários** | Gerenciamento dos funcionários e de seus acessos ao sistema. |
+O administrador é criado no cadastro do estabelecimento. Funcionários são convidados por e-mail e definem a própria senha. O administrador determina as permissões de cada integrante da equipe.
 
----
+## Executar localmente (Windows)
 
-## 🔐 Cadastro e gerenciamento de usuários
+As instruções abaixo criam uma **base local isolada**, com dados artificiais. Não dependem das credenciais do UniVet publicado. Não importar o dump em produção: ele é um esquema inicial, não uma atualização incremental ou uma restauração dos dados.
 
-O cadastro público do UniVet é destinado ao **estabelecimento veterinário**, e não à criação individual de contas para todos os funcionários.
+### Pré-requisitos
 
-O fluxo de acesso funciona da seguinte forma:
+- Git, Node.js 24 LTS (com npm e npx) e Docker Desktop iniciado.
+- Conexão à internet para baixar dependências/imagens na primeira instalação.
+- Portas locais 3000, 5173 e 54320–54324 livres (e outras portas do Supabase, caso solicitadas).
 
-1. O responsável realiza o cadastro do estabelecimento na plataforma.
-2. O cadastro cria o primeiro acesso, com perfil administrativo.
-3. Após entrar no sistema, o administrador pode complementar as informações do estabelecimento.
-4. Na área **Funcionários**, o administrador cadastra os integrantes da equipe e cria ou define as credenciais individuais de acesso.
-5. Cada funcionário passa a utilizar seu próprio login e senha.
+### 1. Obter o projeto
 
-Dessa maneira, o administrador gerencia os usuários vinculados ao estabelecimento.
+```cmd
+cd %USERPROFILE%\Downloads
+git clone https://github.com/CaioArgenta/Veterinary-Management-Platform.git UniVet-Teste-Local
+cd UniVet-Teste-Local
+```
 
----
+A versão com as migrações deve estar no GitHub. Antes de publicar o pacote, é possível testá-lo em uma cópia independente da pasta. Não copie arquivos .env de produção para a pasta de teste, nem vincule a cópia de teste ao projeto remoto.
 
-## 🧩 Tecnologias utilizadas
+### 2. Criar o banco local
 
-| Tecnologia | Utilização |
-|---|---|
-| **React** | Desenvolvimento da interface web. |
-| **Node.js** | Ambiente de execução do backend. |
-| **Express** | Estruturação dos serviços e rotas da API. |
-| **Supabase** | Serviços de autenticação e integração com os dados. |
-| **PostgreSQL** | Banco de dados relacional. |
-| **Vercel** | Publicação da aplicação web. |
-| **GitHub** | Versionamento e armazenamento do código-fonte. |
+Com o Docker Desktop aberto:
 
----
+```cmd
+npx supabase@latest start
+npx supabase@latest status
+```
 
-## 🏗️ Organização geral da aplicação
+O Supabase cria os serviços e aplica as migrações. Se for preciso recriar os dados após um teste, faça isso **somente na cópia local de teste**, sem projeto vinculado:
 
-O UniVet é organizado em três partes principais:
+```cmd
+npx supabase@latest db reset --local
+```
 
-- **Frontend:** interface utilizada pelos usuários para acessar os módulos e realizar operações.
-- **Backend:** serviços responsáveis por receber e processar as requisições da aplicação.
-- **Banco de dados e autenticação:** armazenamento das informações e identificação dos usuários por meio dos serviços do Supabase e do PostgreSQL.
+Esse reset descarta os dados locais. Nunca usar `--remote`, `--linked`, `--db-url` ou `db push` para este roteiro.
 
-Nas operações protegidas, o acesso é associado à sessão autenticada. O backend valida o token recebido e considera o perfil do usuário e seu vínculo com o estabelecimento para autorizar as operações.
+### 3. Configurar o backend e o frontend
 
-A organização dos dados por estabelecimento busca manter separados os registros de cada organização.
+A partir da raiz do projeto:
 
----
+```cmd
+copy UniVet\backend\.env.example UniVet\backend\.env
+copy UniVet\frontend\.env.example UniVet\frontend\.env
+notepad UniVet\backend\.env
+notepad UniVet\frontend\.env
+```
 
-## 🗺️ Roadmap
+Faça isso somente na cópia de teste e não sobrescreva um .env existente sem conferi-lo. Use as chaves geradas pelo **Supabase local**, exibidas no `status`:
 
-### Próxima etapa
+| Arquivo | Variável | Valor |
+|---|---|---|
+| backend/.env | SUPABASE_URL | http://127.0.0.1:54321 |
+| backend/.env | SUPABASE_SECRET_KEY | Secret (ou service_role) local |
+| backend/.env | SUPABASE_ANON_KEY | Publishable (ou anon) local |
+| backend/.env | UNIVET_WEB_URL | http://localhost:5173 |
+| frontend/.env | VITE_SUPABASE_URL | http://127.0.0.1:54321 |
+| frontend/.env | VITE_SUPABASE_PUBLISHABLE_KEY | Publishable (ou anon) local |
+| frontend/.env | VITE_API_URL | vazio (proxy do Vite) |
 
-- [ ] Gestão financeira.
-- [ ] Controle de estoque.
-- [ ] Notificações.
-- [ ] Internação e gerenciamento de leitos.
+Não enviar chaves secretas ao GitHub e nunca colocar a chave secret/service_role no frontend. As chaves de produção não são necessárias.
 
-O gerenciamento de leitos está previsto para uma evolução futura voltada especialmente a estabelecimentos que realizam internações. Essa funcionalidade poderá incluir identificação dos leitos, controle de disponibilidade e ocupação e associação dos animais às respectivas internações.
+Se os dois redirecionamentos ainda estiverem fixos no endereço publicado, execute na raiz `node configurar-redirecionamentos.cjs`. O script altera apenas a URL do convite e da recuperação de senha; em produção, o convite mantém o endereço publicado por padrão.
 
-### Funcionalidades futuras
+### 4. Criar dados fictícios e testar
 
-- [ ] Integração com inteligência artificial.
-- [ ] Aplicativo para dispositivos móveis.
-- [ ] Integração com WhatsApp.
-- [ ] Portal de acesso para tutores.
-- [ ] Suporte a múltiplas unidades.
-- [ ] Recursos adicionais para hospitais veterinários.
+Na raiz:
 
----
+```cmd
+cd UniVet\backend
+npm ci
+node scripts/seed-local.js
+node --test test/relacionamentos.test.js test/convites.test.js
+node scripts/teste-integracao-local.js
+npm run dev
+```
 
-## 🧪 Situação do projeto
+O seed local cria duas clínicas fictícias, usuários, tutores, animais, agenda, consultas, vacinações e permissões. O script de integração usa autenticação real no Supabase local e verifica isolamento entre clínicas, bloqueio de escrita do funcionário, FK composta, duas requisições concorrentes na agenda e auditoria. Ele se recusa a executar com URL remota. Não confundir os testes com mocks com a execução real desse script.
 
-Os módulos listados na seção **Funcionalidades do MVP** foram implementados, conforme o estado atual informado pela equipe.
+| Conta local | E-mail | Senha local |
+|---|---|---|
+| Administrador A | admin.a@example.com | UniVetLocal!2026 |
+| Administrador B | admin.b@example.com | UniVetLocal!2026 |
+| Funcionário A (somente leitura) | funcionario.a@example.com | UniVetLocal!2026 |
 
-A execução e o registro dos testes sistemáticos de cenários e dos testes automatizados ainda estão pendentes. Portanto, a implementação dos módulos não representa, por si só, a conclusão da etapa de validação.
+As credenciais são fictícias e exclusivas da demonstração local, nunca para uso em produção. Execute o seed uma única vez por base vazia.
 
----
+### 5. Iniciar o frontend
 
-## 👥 Equipe
+Em outra janela CMD:
 
-Projeto desenvolvido por:
+```cmd
+cd %USERPROFILE%\Downloads\UniVet-Teste-Local\UniVet\frontend
+npm ci
+npm run dev
+```
 
-- **Caio Argenta de Oliveira**
-- **Elias Marques**
-- **João Padovese**
+- Aplicação: <http://localhost:5173>
+- API de teste: <http://localhost:3000/api/teste>
+- Supabase Studio: <http://127.0.0.1:54323>
+- Caixa local de e-mails de teste: <http://127.0.0.1:54324>. Convites e recuperações podem ser visualizados ali, sem envio real de e-mail.
 
-Curso de Engenharia de Software — Centro Universitário de Ourinhos (UNIFIO).
+Caso não queira iniciar pela tela de cadastro, use uma conta fictícia da tabela acima. O cadastro público também pode ser exercitado com novos dados fictícios. No ambiente local, confirmação de e-mail para cadastro público está desativada; a produção mantém sua configuração independente.
 
----
+Para parar os serviços, encerre os dois servidores Node com Ctrl+C e execute `npx supabase@latest stop` na raiz da cópia de teste.
 
-## 🌐 Acesso
+## Banco de dados e migrações
 
-A aplicação publicada pode ser acessada em:
+- `202612190001_schema_univet.sql`: estrutura do schema public exportada em 19/12/2026, com a extensão btree_gist explicitada para instalação nova. Sem registros de produção.
+- `202612190002_privilegios_univet.sql`: privilégios explícitos de instalação, mais restritos que os grants amplos do dump; o objetivo é não conceder acesso direto indevido ao banco e evitar permissões herdadas do ambiente novo. A aplicação publicada não é modificada por este pacote.
+- `202612190003_storage_avatars.sql`: configuração local do bucket de avatares com acesso público por URL e escrita restrita à pasta do próprio usuário, baseada no código do frontend. O dump público não inclui as configurações/tabelas gerenciadas de Auth e Storage.
+- `supabase/config.toml`: configuração exclusiva para desenvolvimento local (PostgreSQL 17, Auth, Storage e caixa de e-mail de teste).
 
-https://univet-clinica.vercel.app
+A definição local de Storage deve ser comparada com a configuração de produção se for necessária reprodução exata. A CLI cria os serviços gerenciados; os usuários de demonstração são gerados separadamente. A exportação do schema não é backup de dados, usuários reais ou fotografias. Testes de restauração de backups reais são uma etapa distinta.
 
-Para consultar o código-fonte e acompanhar o desenvolvimento:
+## Roadmap
 
-https://github.com/CaioArgenta/Veterinary-Management-Platform
+Financeiro, estoque, notificações, internação e gestão de leitos, integração com WhatsApp, portal dos tutores, multiunidade, aplicativo móvel e recursos de IA são evoluções futuras, fora do MVP atual.
+
+## Equipe
+
+Caio Argenta de Oliveira, Elias Marques e João Padovese — Engenharia de Software, UNIFIO.
