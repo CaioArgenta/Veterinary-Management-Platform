@@ -23,11 +23,11 @@ async function listarAnimais(estabelecimentoId, cliente = supabase) {
       ativo,
       criado_em,
       atualizado_em,
-      animal_tutores (
+      animal_tutores:animal_tutores!fk_animal_tutores_animal_clinica (
         id,
         principal,
         tutor_id,
-        tutores (
+        tutores:tutores!fk_animal_tutores_tutor_clinica (
           id,
           nome_completo
         )
@@ -62,11 +62,11 @@ async function buscarAnimal(id, estabelecimentoId, cliente = supabase) {
       ativo,
       criado_em,
       atualizado_em,
-      animal_tutores (
+      animal_tutores:animal_tutores!fk_animal_tutores_animal_clinica (
         id,
         principal,
         tutor_id,
-        tutores (
+        tutores:tutores!fk_animal_tutores_tutor_clinica (
           id,
           nome_completo
         )

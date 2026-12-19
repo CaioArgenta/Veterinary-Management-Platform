@@ -9,6 +9,12 @@ function registrarErro(contexto, error) {
 }
 
 function responderErro(res, mensagem, error) {
+  if (error.code === '23P01') {
+    return res.status(409).json({
+      mensagem: 'Este veterinário já possui um agendamento neste horário. Escolha outro horário ou profissional.'
+    })
+  }
+
   const status = error.status || 500
 
   return res.status(status).json({

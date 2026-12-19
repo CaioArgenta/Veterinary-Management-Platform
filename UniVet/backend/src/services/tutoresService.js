@@ -26,10 +26,10 @@ async function listarTutores(supabaseUsuario, estabelecimentoId) {
       ativo,
       criado_em,
       atualizado_em,
-      animal_tutores (
+      animal_tutores:animal_tutores!fk_animal_tutores_tutor_clinica (
         id,
         principal,
-        animais (
+        animais:animais!fk_animal_tutores_animal_clinica (
           id,
           nome,
           especie,
@@ -62,10 +62,10 @@ async function buscarTutor(supabaseUsuario, id, estabelecimentoId) {
       ativo,
       criado_em,
       atualizado_em,
-      animal_tutores (
+      animal_tutores:animal_tutores!fk_animal_tutores_tutor_clinica (
         id,
         principal,
-        animais (
+        animais:animais!fk_animal_tutores_animal_clinica (
           id,
           nome,
           especie,

@@ -226,7 +226,7 @@ function Dashboard() {
             status,
             motivo,
             veterinario_id,
-            animais (
+            animais:animais!fk_agendamentos_animal_clinica (
               id,
               nome,
               especie
@@ -252,7 +252,7 @@ function Dashboard() {
             horario_inicio,
             status,
             motivo,
-            animais (
+            animais:animais!fk_agendamentos_animal_clinica (
               id,
               nome,
               especie
@@ -283,7 +283,7 @@ function Dashboard() {
             data_aplicacao,
             proxima_dose,
             observacoes,
-            animais (
+            animais:animais!fk_vacinacoes_animal_clinica (
               id,
               nome,
               especie

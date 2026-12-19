@@ -14,7 +14,7 @@ async function listar(estabelecimentoId, cliente) {
       proxima_dose,
       observacoes,
       criado_em,
-      animais (
+      animais:animais!fk_vacinacoes_animal_clinica (
         id,
         nome,
         especie
@@ -44,7 +44,7 @@ async function buscarPorId(id, estabelecimentoId, cliente) {
       proxima_dose,
       observacoes,
       criado_em,
-      animais (
+      animais:animais!fk_vacinacoes_animal_clinica (
         id,
         nome,
         especie

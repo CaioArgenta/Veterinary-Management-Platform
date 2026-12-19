@@ -49,7 +49,7 @@ async function listarConsultas(estabelecimentoId, cliente) {
     .from('consultas')
     .select(`
       *,
-      animais (
+      animais:animais!fk_consultas_animal_clinica (
         id,
         nome,
         especie
@@ -68,7 +68,7 @@ async function buscarConsulta(id, estabelecimentoId, cliente) {
     .from('consultas')
     .select(`
       *,
-      animais (
+      animais:animais!fk_consultas_animal_clinica (
         id,
         nome,
         especie

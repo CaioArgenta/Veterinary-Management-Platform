@@ -143,12 +143,12 @@ async function listar(estabelecimentoId, filtros = {}, cliente) {
       horario_fim,
       status,
       motivo,
-      animais (
+      animais:animais!fk_agendamentos_animal_clinica (
         id,
         nome,
         especie,
-        animal_tutores (
-          tutores (
+        animal_tutores:animal_tutores!fk_animal_tutores_animal_clinica (
+          tutores:tutores!fk_animal_tutores_tutor_clinica (
             id,
             nome_completo
           )
@@ -249,12 +249,12 @@ async function buscarPorId(id, estabelecimentoId, cliente) {
       horario_fim,
       status,
       motivo,
-      animais (
+      animais:animais!fk_agendamentos_animal_clinica (
         id,
         nome,
         especie,
-        animal_tutores (
-          tutores (
+        animal_tutores:animal_tutores!fk_animal_tutores_animal_clinica (
+          tutores:tutores!fk_animal_tutores_tutor_clinica (
             id,
             nome_completo
           )

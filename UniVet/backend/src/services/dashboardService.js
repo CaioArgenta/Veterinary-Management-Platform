@@ -29,7 +29,7 @@ async function buscarDashboard(estabelecimentoId) {
         status,
         tipo,
         motivo,
-        animais (
+        animais:animais!fk_agendamentos_animal_clinica (
           id,
           nome,
           especie
@@ -89,7 +89,7 @@ async function buscarDashboard(estabelecimentoId) {
         status,
         tipo,
         motivo,
-        animais (
+        animais:animais!fk_agendamentos_animal_clinica (
           id,
           nome,
           especie
@@ -113,7 +113,7 @@ async function buscarDashboard(estabelecimentoId) {
         status,
         tipo,
         motivo,
-        animais (
+        animais:animais!fk_agendamentos_animal_clinica (
           id,
           nome,
           especie
@@ -136,7 +136,7 @@ async function buscarDashboard(estabelecimentoId) {
         status,
         tipo,
         motivo,
-        animais (
+        animais:animais!fk_agendamentos_animal_clinica (
           id,
           nome,
           especie

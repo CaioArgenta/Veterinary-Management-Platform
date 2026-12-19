@@ -152,7 +152,7 @@ async function listarFuncionarios(estabelecimentoId) {
       ativo,
       criado_em,
       atualizado_em,
-      permissoes_funcionarios (
+      permissoes_funcionarios:permissoes_funcionarios!fk_permissoes_perfil_clinica (
         modulo,
         pode_visualizar,
         pode_cadastrar,
